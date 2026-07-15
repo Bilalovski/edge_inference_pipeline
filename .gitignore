@@ -1,0 +1,12 @@
+# Model weights are fetched by fetch_models.sh, not committed - see README.
+*.onnx
+
+__pycache__/
+*.py[cod]
+
+# IDE
+.idea/
+.vscode/
+
+# Stage output
+data.txt

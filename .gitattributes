@@ -1,0 +1,15 @@
+# Everything text-ish normalises to LF in the repo. The containers are Linux and
+# fetch_models.sh is run there, so a CRLF checkout would break the shebang.
+* text=auto eol=lf
+
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+
+*.jpg  binary
+*.jpeg binary
+*.png  binary
+*.so   binary
+*.so.* binary
+*.deb  binary
+*.whl  binary
+*.onnx binary

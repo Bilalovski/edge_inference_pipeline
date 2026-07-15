@@ -1,0 +1,90 @@
+# Each pipeline is three containers - preprocess, inference, postprocess - that
+# hand work to each other over MQTT. Pick one with a profile:
+#
+#   docker compose --profile object-detection up --build
+#   docker compose --profile classification   up --build
+#   docker compose --profile segmentation     up --build
+#
+# The three stages of a pipeline share one image; only the stage script differs.
+# Stages are brought up consumer-first (postprocess, then inference, then
+# preprocess) because the inter-stage topics are QoS 0 with no retained
+# messages: a subscriber that is not connected yet simply misses the message.
+
+x-od-build: &od-build
+  context: .
+  args:
+    TASK: object_detection
+
+x-cl-build: &cl-build
+  context: .
+  args:
+    TASK: classification
+
+x-seg-build: &seg-build
+  context: .
+  args:
+    TASK: segmentation
+
+services:
+  # ---- object detection: Faster R-CNN or SSD-MobileNet ----
+  od-postprocess:
+    build: *od-build
+    image: edge-pipeline-object-detection
+    command: postprocessor.py
+    profiles: [object-detection]
+
+  od-inference:
+    build: *od-build
+    image: edge-pipeline-object-detection
+    command: onnx_inference.py
+    depends_on: [od-postprocess]
+    profiles: [object-detection]
+
+  od-preprocess:
+    build: *od-build
+    image: edge-pipeline-object-detection
+    command: preprocess.py
+    depends_on: [od-inference]
+    profiles: [object-detection]
+
+  # ---- classification: SqueezeNet ----
+  cl-postprocess:
+    build: *cl-build
+    image: edge-pipeline-classification
+    command: cl_postprocessing.py
+    profiles: [classification]
+
+  cl-inference:
+    build: *cl-build
+    image: edge-pipeline-classification
+    command: cl_inference.py
+    depends_on: [cl-postprocess]
+    profiles: [classification]
+
+  cl-preprocess:
+    build: *cl-build
+    image: edge-pipeline-classification
+    command: cl_preprocessing.py
+    depends_on: [cl-inference]
+    profiles: [classification]
+
+  # ---- segmentation: Mask R-CNN ----
+  seg-postprocess:
+    build: *seg-build
+    image: edge-pipeline-segmentation
+    command: seg_postprocessing.py
+    profiles: [segmentation]
+
+  seg-inference:
+    build: *seg-build
+    image: edge-pipeline-segmentation
+    command: seg_inference.py
+    depends_on: [seg-postprocess]
+    profiles: [segmentation]
+
+  seg-preprocess:
+    build: *seg-build
+    image: edge-pipeline-segmentation
+    command: seg_preprocessing.py
+    depends_on: [seg-inference]
+    profiles: [segmentation]
